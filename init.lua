@@ -54,33 +54,42 @@ local plugins = {
 {
     "neovim/nvim-lspconfig",
     config = function()
-        local lspconfig = require("lspconfig")
+        local util = require("lspconfig.util")
 
-        lspconfig.jdtls.setup {
-            root_dir = lspconfig.util.root_pattern(
-                "pom.xml",
-                "mvnw",
-                ".git"
-            ),
-            settings = {
-                java = {
-                    maven = {
-                        downloadSources = true,
-                    },
-                },
-            },
-        }
+        -- Neovim 0.11+ calls root_dir(bufnr, on_dir); wrap the old-style
+        -- root_pattern() which takes a filename and returns a root.
+        local function root_pattern_dir(patterns)
+            local pattern_fn = util.root_pattern(unpack(patterns))
+            return function(bufnr, on_dir)
+                local root = pattern_fn(vim.api.nvim_buf_get_name(bufnr))
+                if root then
+                    on_dir(root)
+                end
+            end
+        end
 
-        lspconfig.ts_ls.setup {}
 
-        lspconfig.angularls.setup {
+        vim.lsp.enable("ts_ls")
+
+        vim.lsp.config("angularls", {
             cmd = { "ngserver", "--stdio" },
             filetypes = { "typescript", "html", "typescriptreact", "typescript.tsx" },
-            root_dir = lspconfig.util.root_pattern("angular.json", ".git"),
-        }
+            root_dir = root_pattern_dir({ "angular.json", ".git" }),
+        })
+        vim.lsp.enable("angularls")
     end
 }
 ,
+{
+    "lewis6991/gitsigns.nvim",
+    config = function()
+        require("gitsigns").setup()
+    end,
+},
+{
+    "mfussenegger/nvim-jdtls",
+    ft = "java",
+}
 }
 
 -- LSP keymaps
@@ -88,6 +97,14 @@ vim.keymap.set("n", "K", vim.lsp.buf.hover, { desc = "Hover Documentation" })
 vim.keymap.set("n", "gd", vim.lsp.buf.definition, { desc = "Go to Definition" })
 vim.keymap.set("n", "gr", vim.lsp.buf.references, { desc = "Find References" })
 vim.keymap.set("n", "gi", vim.lsp.buf.implementation, { desc = "Go to Implementation" })
+
+-- Git hunk navigation (gitsigns)
+vim.keymap.set("n", "]c", function() require("gitsigns").nav_hunk("next") end, { desc = "Next git hunk" })
+vim.keymap.set("n", "[c", function() require("gitsigns").nav_hunk("prev") end, { desc = "Previous git hunk" })
+vim.keymap.set("n", "<leader>hp", function() require("gitsigns").preview_hunk() end, { desc = "Preview git hunk" })
+vim.keymap.set("n", "<leader>hs", function() require("gitsigns").stage_hunk() end, { desc = "Stage hunk" })
+vim.keymap.set("n", "<leader>hr", function() require("gitsigns").reset_hunk() end, { desc = "Reset hunk" })
+vim.keymap.set("n", "<leader>hd", function() require("gitsigns").diffthis() end, { desc = "Diff split against git" })
 
 vim.keymap.set("n", "<leader>d", vim.diagnostic.open_float, { desc = "Show diagnostic" })
 vim.keymap.set("n", "[d", vim.diagnostic.goto_prev, { desc = "Previous diagnostic" })
